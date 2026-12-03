@@ -90,6 +90,7 @@ def test_checks_are_isolated_from_each_other():
     assert any("Cannot find name 'leak'" in d.message for d in result.diagnostics)
 
 
+@pytest.mark.skipif(typescript.backend() == "docker", reason="the container backend does not need host node")
 def test_missing_node_raises_toolchain_error(monkeypatch):
     monkeypatch.setattr(typescript.shutil, "which", lambda name: None)
     with pytest.raises(ToolchainError, match="Node.js is not installed"):

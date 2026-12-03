@@ -20,11 +20,13 @@ import sys
 from pathlib import Path
 
 from peak.narration import STAGE_LABEL, STAGE_NARRATION, diagnostic_narration
-from peak.sandbox import GIB, MIB, Limits, ToolchainError, run_sandboxed
+from peak.sandbox import GIB, MIB, Limits, Mount, ToolchainError, run_toolchain
 from peak.stages import Diagnostic, PipelineResult, Stage
 
 LANGUAGE = "python"
-WORKER = Path(__file__).resolve().parents[1] / "workers" / "python_check.py"
+PACKAGE_DIR = Path(__file__).resolve().parents[1]  # the `peak` package
+WORKER = PACKAGE_DIR / "workers" / "python_check.py"
+PYTHON_IMAGE = "python:3.14-slim"
 PYTHON_LIMITS = Limits(wall_seconds=10, cpu_seconds=10, address_space_bytes=4 * GIB, resident_bytes=256 * MIB)
 
 # AST nodes that only describe context or operators. They carry no source location
@@ -34,7 +36,14 @@ _SKIPPED_NODES = (ast.expr_context, ast.operator, ast.boolop, ast.unaryop, ast.c
 
 def run_isolated(source: str) -> PipelineResult:
     """Full Check entry point: the same analysis as run(), in a sandboxed child process (PRD R4)."""
-    result = run_sandboxed([sys.executable, "-I", str(WORKER)], json.dumps({"source": source}), PYTHON_LIMITS)
+    result = run_toolchain(
+        local_argv=[sys.executable, "-I", str(WORKER)],
+        image=PYTHON_IMAGE,
+        container_argv=["python", "-I", "/app/peak/workers/python_check.py"],
+        mounts=[Mount(host=str(PACKAGE_DIR), container="/app/peak")],
+        stdin_text=json.dumps({"source": source}),
+        limits=PYTHON_LIMITS,
+    )
     if result.timed_out:
         raise ToolchainError("The Python check timed out.")
     if result.killed_for_memory:

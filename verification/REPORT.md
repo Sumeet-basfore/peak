@@ -90,3 +90,11 @@ resource limits under adversarial input (only the unit tests exercise them).
 
 D7 investigation: four fresh pages in a row loaded Monaco in 0.8 to 2.2 seconds. The failure appears only in the
 long browser run, so the cause is still unestablished.
+
+## Container backend (ADR-0007, PEAK_SANDBOX=docker)
+
+Evidence: `evidence-http-docker.txt`: 14 PASS, 1 FAIL (H15, D2 again), 2 INFO (H14 needs a second server;
+H17 shows 3.6 to 4.4 seconds per TypeScript check, up from about 1 second). No containers were left behind.
+Container tests in `tests/test_container_sandbox.py` cover no network, a read-only root, uid 65534, the
+cgroup memory cap, the timeout kill, and the non-execution of the source.
+Not yet done: image digests pinned, gVisor, and a warm container pool to cut the 3 to 4 second overhead.

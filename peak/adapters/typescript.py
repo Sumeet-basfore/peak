@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from peak.narration import STAGE_LABEL, STAGE_NARRATION, diagnostic_narration
-from peak.sandbox import MIB, Limits, ToolchainError, run_sandboxed
+from peak.sandbox import MIB, Limits, Mount, ToolchainError, backend, run_toolchain
 from peak.stages import Diagnostic, PipelineResult, Stage
 
 LANGUAGE = "typescript"
@@ -23,6 +23,7 @@ CHECK_SCRIPT = TOOLCHAIN_DIR / "check.mjs"
 # V8 needs about 2 GB of address space to start, so the address-space limit is generous; the resident cap is real.
 # TypeScript has no bytecode: its intermediate form is the emitted JavaScript.
 EMITTED_JS_NARRATION = "The compiler strips the types and emits plain JavaScript. That JavaScript is what actually runs."
+TS_IMAGE = "node:26-slim"
 TS_LIMITS = Limits(wall_seconds=20, cpu_seconds=15, address_space_bytes=4 * 1024 * MIB, resident_bytes=768 * MIB)
 
 
@@ -74,12 +75,23 @@ def run(source: str) -> PipelineResult:
 
 
 def _invoke(source: str) -> dict[str, Any]:
-    node = shutil.which("node")
-    if node is None:
-        raise ToolchainError("Node.js is not installed, so the TypeScript toolchain cannot run.")
+    if backend() == "process":
+        node = shutil.which("node")
+        if node is None:
+            raise ToolchainError("Node.js is not installed, so the TypeScript toolchain cannot run.")
+        local_argv = [node, str(CHECK_SCRIPT)]
+    else:
+        local_argv = []  # unused: the container backend runs node from the image
     if not (TOOLCHAIN_DIR / "node_modules" / "typescript").is_dir():
         raise ToolchainError("The TypeScript toolchain is not installed. Run `npm install` in peak/adapters/ts_toolchain.")
-    result = run_sandboxed([node, str(CHECK_SCRIPT)], json.dumps({"source": source}), TS_LIMITS)
+    result = run_toolchain(
+        local_argv=local_argv,
+        image=TS_IMAGE,
+        container_argv=["node", "/app/ts_toolchain/check.mjs"],
+        mounts=[Mount(host=str(TOOLCHAIN_DIR), container="/app/ts_toolchain")],
+        stdin_text=json.dumps({"source": source}),
+        limits=TS_LIMITS,
+    )
     if result.timed_out:
         raise ToolchainError(f"TypeScript check timed out after {TS_LIMITS.wall_seconds:g} seconds.")
     if result.killed_for_memory:

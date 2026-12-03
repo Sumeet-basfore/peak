@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 
 KIB = 1024
@@ -145,3 +146,92 @@ def run_sandboxed(argv: list[str], stdin_text: str, limits: Limits = Limits()) -
         )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+# ---- Container backend (ADR-0007): one Docker container per check, for the Hosted Service. ----
+
+BACKEND_ENV = "PEAK_SANDBOX"
+
+
+def backend() -> str:
+    """'process' (default, local development) or 'docker' (hosted; ADR-0007)."""
+    value = os.environ.get(BACKEND_ENV, "process")
+    if value not in ("process", "docker"):
+        raise ToolchainError(f"{BACKEND_ENV} must be 'process' or 'docker', not {value!r}.")
+    return value
+
+
+@dataclass(frozen=True)
+class Mount:
+    host: str  # absolute host path, mounted read-only
+    container: str  # absolute path inside the container
+
+
+def run_toolchain(
+    *,
+    local_argv: list[str],
+    image: str,
+    container_argv: list[str],
+    mounts: list[Mount],
+    stdin_text: str,
+    limits: Limits = Limits(),
+) -> SandboxResult:
+    """Run a toolchain with the configured backend. The adapters call only this."""
+    if backend() == "docker":
+        return run_in_container(image, container_argv, mounts, stdin_text, limits)
+    return run_sandboxed(local_argv, stdin_text, limits)
+
+
+def run_in_container(
+    image: str, argv: list[str], mounts: list[Mount], stdin_text: str, limits: Limits = Limits()
+) -> SandboxResult:
+    """One container per check: no network, read-only root, non-root user, cgroup memory cap, no capabilities."""
+    if shutil.which("docker") is None:
+        raise ToolchainError("Docker is not installed, so the container sandbox cannot run.")
+    name = f"peak-{uuid.uuid4().hex[:16]}"
+    mem = f"{max(limits.resident_bytes // MIB, 16)}m"
+    cmd = [
+        "docker", "run", "-i", "--name", name,
+        "--network", "none",
+        "--read-only",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+        "--memory", mem, "--memory-swap", mem,
+        "--cpus", "1",
+        "--pids-limit", "64",
+        "--ulimit", f"cpu={limits.cpu_seconds}",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--user", "65534:65534",
+        "--workdir", "/tmp",
+        "--env", "PATH=/usr/local/bin:/usr/bin:/bin",
+    ]
+    for m in mounts:
+        cmd += ["-v", f"{m.host}:{m.container}:ro"]
+    cmd += [image] + argv
+    try:
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        timed_out = False
+        try:
+            out, err = proc.communicate(stdin_text, timeout=limits.wall_seconds)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            subprocess.run(["docker", "kill", name], capture_output=True, timeout=30)
+            out, err = proc.communicate()
+        inspect = subprocess.run(
+            ["docker", "inspect", "--format", "{{.State.OOMKilled}}", name],
+            capture_output=True, text=True, timeout=30,
+        )
+        oom = inspect.stdout.strip() == "true"
+        return SandboxResult(
+            stdout=out[:MAX_OUTPUT_BYTES],
+            stderr=err[:MAX_OUTPUT_BYTES],
+            returncode=proc.returncode,
+            timed_out=timed_out,
+            killed_for_memory=oom,
+            output_truncated=len(out) > MAX_OUTPUT_BYTES,
+            network_isolated=True,
+        )
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=30)
