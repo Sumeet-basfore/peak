@@ -1,0 +1,20 @@
+B1   PASS Monaco editor mounted
+B2   PASS status='no problems' stage cards=['Tokens', 'Syntax tree', 'Diagnostics', 'Semantic info', 'Intermediate form']
+B3   PASS clicked token 'greet' -> editor selection [1, 5, 1, 10] (expected [1, 5, 1, 10])
+B4   PASS status='1 problem(s)' markers=1 diagnostics card has line info=True
+B8   PASS typed='abcdefghij'; checks triggered by a 10-key burst: 1 (debounce expects 1)
+B5   PASS Monaco language=typescript
+B6   PASS semantic table visible=True; first diagnostic="line 1 [semantic]: Type 'string' is not assignable to type 'number'.The type checker rejec"
+B7   PASS emitted JavaScript shown: '"use strict";\nconst x = 1;'
+B10  FAIL horizontal overflow at 320px = 353px
+B12  PASS first Tab focuses #'language'
+B9   PASS status on a 503 response = 'error 503'; page still usable=True
+B13  PASS pipeline pane on failure says: 'Check failedHTTP 503The compiler for this language is not available on the server.Your code is unchanged. The '
+B14  PASS TypeScript intermediate form narration: 'The compiler strips the types and emits plain JavaScript. That JavaScript is what actually runs.'
+B15  PASS status='error network'
+
+Console errors/warnings during the flow:
+  [error] Failed to load resource: the server responded with a status of 404 (Not Found)
+Failed requests:
+
+Summary: 13 PASS, 1 FAIL ['B10']

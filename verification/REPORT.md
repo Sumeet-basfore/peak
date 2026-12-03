@@ -64,3 +64,12 @@ These two fixes changed the checks after their first run. The results above come
 ## Not fixed (per prosci-verify)
 
 No product code was changed. D1–D7 belong to `prosci-fix`.
+
+## After the fixes (D1 and D3)
+
+Fixed: D1 (failed and unreachable checks now explain themselves in the Pipeline View) and D3 (TypeScript
+intermediate-form narration describes emitted JavaScript). Verified against commit `d487bc6` with
+`evidence-http-after-fix.txt` (15 PASS, 0 FAIL) and `evidence-browser-after-fix.txt` (13 PASS, 1 FAIL).
+New checks: B13 (failure text in the pane), B14 (no "bytecode" for TypeScript), B15 (network failure).
+Still open: D2 (non-deterministic Python bytecode), D4 (repeated diagnostic text), D5 (320px overflow),
+D6 (favicon 404), D7 (intermittent Monaco load timeout, one run).
