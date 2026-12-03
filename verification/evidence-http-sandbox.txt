@@ -1,0 +1,19 @@
+H1   PASS 200 {"languages":["python","typescript"]}
+H2   PASS 200 ok=True stages=['ok', 'ok', 'ok', 'unavailable', 'ok']
+H3   PASS 200 diagnostics=[{'message': 'invalid syntax', 'line': 1, 'column': 7, 'stage': 'syntax', 'narration': 'The parser could not read this at line 1: invalid syntax.'}]
+H4   PASS 200 diagnostics=[{'message': "'return' outside function", 'line': 1, 'column': 1, 'stage': 'compile', 'narration': "The compiler rejected this at line 1 after parsing: 'return' outside function."}]
+H5   PASS 200 ok=True semantic={'x': 'number'}
+H6   PASS 200 diagnostics=[{'message': "Type 'string' is not assignable to type 'number'.", 'line': 1, 'column': 7, 'stage': 'semantic', 'narration': "The type checker rejected this at line 1: Type 'string' is not assignable to type 'number'."}]
+H7   PASS 200 stages_seen={'syntax'} lines=[2]
+H8   PASS 400 {"detail":{"error":"unsupported_language","supported":["python","typescript"]}}
+H9   PASS 413 {"detail":{"error":"source_too_large","limit_bytes":100000}}
+H10  PASS python=200 typescript=200 ok=True,True
+H11  PASS 422 body={"detail":[{"type":"json_invalid","loc":["body",1],"msg":"JSON decode error","input":{},"ctx":{"error":"Expecting proper
+H12  PASS 422 {"detail":[{"type":"missing","loc":["body","language"],"msg":"Field required","input":{"source":"x = 1"}}]}
+H13  PASS python=200 ts=200 ts_ok=True marker_created=False
+H14  PASS 503 {"detail":{"error":"toolchain_unavailable","message":"Node.js is not installed, so the TypeScript toolchain cannot run."}}
+H15  FAIL identical=False
+H16  PASS 12 parallel requests, mismatches=[]
+H17  INFO TypeScript check seconds (3 runs): [1.12, 1.36, 1.02]
+
+Summary: 15 PASS, 1 FAIL ['H15'], 1 INFO

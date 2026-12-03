@@ -27,6 +27,8 @@ uv run pytest
 - `peak/stages.py`: the shared Stage and Diagnostic schema
 - `peak/narration.py`: template narration for stages and diagnostics
 - `peak/adapters/`: Toolchain Adapters, keyed by language id. `python.py` uses the standard library. `typescript.py` runs `ts_toolchain/check.mjs` (the official `typescript` package) in Node.
+- `peak/sandbox.py`: resource and network limits for every toolchain process
+- `peak/workers/`: the sandboxed entry point for the Python adapter
 - `peak/server.py`: `POST /api/check` (Full Check) and the static page
 - `web/`: the editor page (Monaco from a CDN, no build step)
 
@@ -34,7 +36,7 @@ uv run pytest
 
 - Instant Check (browser tree-sitter WASM); the slice checks on pause instead.
 - Language Servers for completions, hover, and squiggles from LSP.
-- Sandbox for adapters that run toolchains. The Python adapter never executes code (ADR-0002).
+- Hosted-grade sandbox: `peak/sandbox.py` limits CPU, memory, time, and network on Linux, and no toolchain runs the user's code (ADR-0002, ADR-0006). It does not isolate the filesystem, and it is not enough for the Hosted Service.
 - The other three v1 languages: Go, Rust, C.
 - Narration by LLM.
 - The Hosted Service and license choice (PRD §10).

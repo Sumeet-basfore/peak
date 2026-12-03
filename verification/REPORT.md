@@ -73,3 +73,20 @@ intermediate-form narration describes emitted JavaScript). Verified against comm
 New checks: B13 (failure text in the pane), B14 (no "bytecode" for TypeScript), B15 (network failure).
 Still open: D2 (non-deterministic Python bytecode), D4 (repeated diagnostic text), D5 (320px overflow),
 D6 (favicon 404), D7 (intermittent Monaco load timeout, one run).
+
+## After the sandbox (R4)
+
+Added `peak/sandbox.py`: wall-clock timeout (process-group kill), CPU and address-space rlimits, a resident-memory
+watchdog, network isolation via `unshare -rn`, a fresh temp dir, a minimal environment, and capped output. Python
+and TypeScript now both run through it. Unit tests: `tests/test_sandbox.py` (35 passing in total).
+
+Evidence: `evidence-http-sandbox.txt` (15 PASS, 1 FAIL: H15, the known D2 bytecode address; H14 now PASS by
+running a second server with no node on PATH and getting a 503 with no traceback), and
+`evidence-browser-sandbox.txt` (B10 fails as before, D5; the run stopped at the B9 page, the D7 Monaco
+load timeout, the same intermittent failure seen before).
+
+Still not verified: filesystem isolation (not implemented), a hosted-grade sandbox (open decision, ADR-0006), and
+resource limits under adversarial input (only the unit tests exercise them).
+
+D7 investigation: four fresh pages in a row loaded Monaco in 0.8 to 2.2 seconds. The failure appears only in the
+long browser run, so the cause is still unestablished.

@@ -1,0 +1,3 @@
+# Toolchains run in a process sandbox; hosted-grade isolation is still open
+
+Every toolchain runs as a separate child process with a wall-clock timeout, CPU and address-space limits, a resident-memory watchdog, no network through a user and network namespace when the kernel allows it, a fresh temporary directory, a minimal environment, and capped output. We chose this for now because it covers the PRD's R4 limits on Linux without a container runtime, so development and self-hosting work immediately. It does not isolate the filesystem, and it relies on the kernel for isolation, so it is not enough for the Hosted Service, which still needs a container, gVisor, or microVM (PRD §10). That choice stays open until we decide.

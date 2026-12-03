@@ -110,8 +110,15 @@ marker_created = os.path.exists(MARKER)
 record("H13", r1.status_code == 200 and r2.status_code == 200 and r2.json()["ok"] and not marker_created,
        f"python={r1.status_code} ts={r2.status_code} ts_ok={r2.json()['ok']} marker_created={marker_created}")
 
-# H14
-record("H14", None, "skipped here: needs the server started without node on PATH (covered by unit test test_missing_node_raises_toolchain_error; HTTP mapping needs a separate run)")
+# H14 — needs a second server started with no node on PATH; pass its base URL as the second argument.
+if len(sys.argv) > 2:
+    nonode = sys.argv[2].rstrip("/")
+    r = httpx.post(f"{nonode}/api/check", json={"language": "typescript", "source": "const x = 1;"}, timeout=60)
+    body = r.text
+    record("H14", r.status_code == 503 and "toolchain_unavailable" in body and "Traceback" not in body,
+           f"{r.status_code} {body[:160]}")
+else:
+    record("H14", None, "skipped: pass a second base URL for a server started without node on PATH")
 
 # H15
 src = "def f(a):\n    return a * 2\n"
