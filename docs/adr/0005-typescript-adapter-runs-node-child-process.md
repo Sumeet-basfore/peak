@@ -1,0 +1,3 @@
+# TypeScript adapter runs the typescript package in a Node child process
+
+The TypeScript Toolchain Adapter starts `node check.mjs` from the Python server, using the official `typescript` package pinned in `peak/adapters/ts_toolchain/package.json`. We chose this over reimplementing the checker or running a long-lived Node service because the typescript package is the real toolchain (ADR-0001), and a per-check child process keeps each check isolated and easy to time out. Its cost is a Node.js dependency and about one second per check to load the standard library types, which the Full Check on pause absorbs. The script only parses, type-checks, and emits text, so it never runs user code (ADR-0002).

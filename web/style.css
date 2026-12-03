@@ -26,3 +26,4 @@ h2 { font-size: 1rem; margin: 0.25rem 0 0.75rem; }
 .diag { color: #9b1c1c; font-size: 0.85rem; cursor: pointer; margin: 2px 0; }
 table { border-collapse: collapse; font-family: monospace; font-size: 0.8rem; width: 100%; }
 td { padding: 1px 6px; border-bottom: 1px solid #f0f0f0; }
+pre.emitted { background: #f7f7f7; padding: 0.5rem; font-size: 0.8rem; overflow: auto; max-height: 300px; margin: 0; }

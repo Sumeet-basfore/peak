@@ -1,0 +1,9 @@
+{
+  "name": "peak-typescript-toolchain",
+  "private": true,
+  "type": "module",
+  "description": "The TypeScript compiler used by Peak's TypeScript Toolchain Adapter. Parses and type-checks only; never runs user code (ADR-0002).",
+  "dependencies": {
+    "typescript": "5.9.3"
+  }
+}

@@ -7,6 +7,7 @@ const DEFAULT_SOURCE = `def greet(name):
 print(greet("peak"))
 `;
 const PAUSE_MS = 800;
+const MONACO_LANGUAGE = { python: "python", typescript: "typescript" };
 
 let editor = null;
 let monacoRef = null;
@@ -54,7 +55,7 @@ function renderTokens(stage) {
   if (!stage.data || stage.data.length === 0) return null;
   const wrap = el("div");
   for (const tok of stage.data) {
-    const cls = ["NAME", "NUMBER", "STRING", "OP"].includes(tok.type) ? tok.type : "OTHER";
+    const cls = ["NAME", "NUMBER", "STRING", "OP", "KEYWORD"].includes(tok.type) ? tok.type : "OTHER";
     wrap.append(
       el(
         "span",
@@ -109,6 +110,27 @@ function renderDiagnostics(stage) {
   return wrap;
 }
 
+function renderSemantic(stage) {
+  if (!stage.data || stage.data.length === 0) return el("p", { class: "narration" }, "No declarations.");
+  const table = el("table");
+  for (const item of stage.data) {
+    table.append(
+      el(
+        "tr",
+        { style: "cursor: pointer", onclick: () => revealRange(item.line, item.column, item.line, item.column + item.name.length) },
+        el("td", {}, item.kind),
+        el("td", {}, item.name),
+        el("td", {}, item.type)
+      )
+    );
+  }
+  return table;
+}
+
+function renderEmittedJs(data) {
+  return el("pre", { class: "emitted" }, data.text);
+}
+
 function renderBytecode(code, depth = 0) {
   const table = el("table");
   for (const ins of code.instructions) {
@@ -135,7 +157,10 @@ function renderStages(result) {
     if (stage.id === "tokens") body = renderTokens(stage);
     else if (stage.id === "syntax_tree" && stage.data) body = renderTree(stage.data);
     else if (stage.id === "diagnostics") body = renderDiagnostics(stage);
-    else if (stage.id === "intermediate_form" && stage.data) body = renderBytecode(stage.data);
+    else if (stage.id === "semantic_info" && stage.data) body = renderSemantic(stage);
+    else if (stage.id === "intermediate_form" && stage.data) {
+      body = stage.data.kind === "emitted_javascript" ? renderEmittedJs(stage.data) : renderBytecode(stage.data);
+    }
     container.append(stageCard(stage, body));
   }
 }
@@ -184,7 +209,12 @@ async function loadLanguages() {
   const select = document.getElementById("language");
   const { languages } = await (await fetch("/api/languages")).json();
   for (const lang of languages) select.append(el("option", { value: lang }, lang));
-  select.addEventListener("change", () => runCheck());
+  select.addEventListener("change", () => {
+    if (editor && monacoRef) {
+      monacoRef.editor.setModelLanguage(editor.getModel(), MONACO_LANGUAGE[select.value] || "plaintext");
+    }
+    runCheck();
+  });
 }
 
 require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs" } });
@@ -192,7 +222,7 @@ require(["vs/editor/editor.main"], async () => {
   monacoRef = monaco;
   editor = monaco.editor.create(document.getElementById("editor"), {
     value: DEFAULT_SOURCE,
-    language: "python",
+    language: MONACO_LANGUAGE.python,
     automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 14,

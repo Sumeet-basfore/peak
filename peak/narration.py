@@ -23,6 +23,9 @@ STAGE_LABEL: dict[str, str] = {
 
 def diagnostic_narration(stage: str, line: int | None, message: str) -> str:
     where = f"line {line}" if line is not None else "an unknown location"
+    message = message.rstrip(".")  # compilers disagree on trailing periods
     if stage == "syntax":
         return f"The parser could not read this at {where}: {message}."
+    if stage == "semantic":
+        return f"The type checker rejected this at {where}: {message}."
     return f"The compiler rejected this at {where} after parsing: {message}."

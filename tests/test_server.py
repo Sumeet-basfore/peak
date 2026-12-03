@@ -31,7 +31,7 @@ def test_check_returns_diagnostics_for_syntax_error():
 def test_unsupported_language_is_a_400_listing_supported_languages():
     resp = client.post("/api/check", json={"language": "cobol", "source": ""})
     assert resp.status_code == 400
-    assert resp.json()["detail"]["supported"] == ["python"]
+    assert resp.json()["detail"]["supported"] == ["python", "typescript"]
 
 
 def test_oversized_source_is_rejected():
@@ -40,7 +40,7 @@ def test_oversized_source_is_rejected():
 
 
 def test_languages_endpoint_lists_adapters():
-    assert client.get("/api/languages").json() == {"languages": ["python"]}
+    assert client.get("/api/languages").json() == {"languages": ["python", "typescript"]}
 
 
 def test_index_page_is_served():

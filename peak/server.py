@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from peak.adapters import ADAPTERS
+from peak.adapters.typescript import ToolchainError
 
 MAX_SOURCE_BYTES = 100_000  # single-file v1: a snippet, not a project
 
@@ -32,7 +33,11 @@ def check(req: CheckRequest) -> dict:
         )
     if len(req.source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise HTTPException(status_code=413, detail={"error": "source_too_large", "limit_bytes": MAX_SOURCE_BYTES})
-    return adapter(req.source).to_dict()
+    try:
+        result = adapter(req.source)
+    except ToolchainError as e:
+        raise HTTPException(status_code=503, detail={"error": "toolchain_unavailable", "message": str(e)}) from e
+    return result.to_dict()
 
 
 @app.get("/api/languages")

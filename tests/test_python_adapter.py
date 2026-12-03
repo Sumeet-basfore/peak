@@ -84,3 +84,8 @@ def test_unterminated_string_reports_a_diagnostic_and_does_not_raise():
 def test_empty_source_is_valid():
     result = python.run("")
     assert result.ok
+
+
+def test_narration_does_not_double_the_period():
+    result = python.run("return 1\n")
+    assert not result.diagnostics[0].narration.endswith("..")

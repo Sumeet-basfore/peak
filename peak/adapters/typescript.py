@@ -1,0 +1,112 @@
+"""Toolchain Adapter for TypeScript (ADR-0001: wraps the real toolchain).
+
+The Python server starts `node check.mjs`, which uses the official `typescript`
+package to parse, type-check, and emit. Nothing here runs the user's code: the
+emitted JavaScript is returned as text only (ADR-0002).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from peak.narration import STAGE_LABEL, STAGE_NARRATION, diagnostic_narration
+from peak.stages import Diagnostic, PipelineResult, Stage
+
+LANGUAGE = "typescript"
+
+TOOLCHAIN_DIR = Path(__file__).resolve().parent / "ts_toolchain"
+CHECK_SCRIPT = TOOLCHAIN_DIR / "check.mjs"
+TIMEOUT_SECONDS = 20
+
+
+class ToolchainError(RuntimeError):
+    """The toolchain could not run: not installed, crashed, or timed out."""
+
+
+def run(source: str) -> PipelineResult:
+    data = _invoke(source)
+    if "error" in data:
+        raise ToolchainError(f"TypeScript toolchain failed: {data['error']}")
+
+    syntax_diags = [_diag(d, "syntax") for d in data["syntaxDiagnostics"]]
+    semantic_diags = [_diag(d, "semantic") for d in data["semanticDiagnostics"]]
+    diagnostics = syntax_diags + semantic_diags
+
+    tokens_stage = _stage("tokens", "ok", data["tokens"])
+    if syntax_diags:
+        tree_stage = _stage(
+            "syntax_tree",
+            "error",
+            data["syntaxTree"],
+            note="The parser recovered and built a tree with error nodes.",
+        )
+    else:
+        tree_stage = _stage("syntax_tree", "ok", data["syntaxTree"])
+    diagnostics_stage = _stage("diagnostics", "error" if diagnostics else "ok", [d.to_dict() for d in diagnostics])
+    semantic_stage = _stage(
+        "semantic_info",
+        "ok",
+        data["semanticInfo"],
+        note="Types come from the TypeScript checker. Imports are unresolved in v1 (single file).",
+    )
+    emitted = data.get("emittedJs")
+    if emitted is not None:
+        bytecode_stage = _stage(
+            "intermediate_form",
+            "ok",
+            {"kind": "emitted_javascript", "text": emitted},
+            note="TypeScript compiles to JavaScript, so the emitted JavaScript stands in for bytecode.",
+        )
+    else:
+        bytecode_stage = _stage("intermediate_form", "unavailable", note="The compiler emitted no JavaScript.")
+
+    stages = [tokens_stage, tree_stage, diagnostics_stage, semantic_stage, bytecode_stage]
+    return PipelineResult(language=LANGUAGE, stages=stages, diagnostics=diagnostics)
+
+
+def _invoke(source: str) -> dict[str, Any]:
+    node = shutil.which("node")
+    if node is None:
+        raise ToolchainError("Node.js is not installed, so the TypeScript toolchain cannot run.")
+    if not (TOOLCHAIN_DIR / "node_modules" / "typescript").is_dir():
+        raise ToolchainError("The TypeScript toolchain is not installed. Run `npm install` in peak/adapters/ts_toolchain.")
+    try:
+        proc = subprocess.run(
+            [node, str(CHECK_SCRIPT)],
+            input=json.dumps({"source": source}),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+            cwd=TOOLCHAIN_DIR,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise ToolchainError(f"TypeScript check timed out after {TIMEOUT_SECONDS} seconds.") from e
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as e:
+        raise ToolchainError(f"TypeScript toolchain returned no result: {proc.stderr.strip()[:300]}") from e
+
+
+def _stage(stage_id: str, status: str, data: Any = None, note: str | None = None) -> Stage:
+    return Stage(
+        id=stage_id,
+        label=STAGE_LABEL[stage_id],
+        status=status,  # type: ignore[arg-type]
+        narration=STAGE_NARRATION[stage_id],
+        data=data,
+        note=note,
+    )
+
+
+def _diag(d: dict[str, Any], stage: str) -> Diagnostic:
+    return Diagnostic(
+        message=d["message"],
+        line=d["line"],
+        column=d["column"],
+        stage=stage,
+        narration=diagnostic_narration(stage, d["line"], d["message"]),
+    )
