@@ -183,20 +183,49 @@ async function runCheck() {
   const language = document.getElementById("language").value;
   const source = editor.getValue();
   setStatus("checking…");
-  const resp = await fetch("/api/check", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ language, source }),
-  });
+  let resp;
+  try {
+    resp = await fetch("/api/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language, source }),
+    });
+  } catch (err) {
+    if (id === requestId) showFailure("network", { message: "the server could not be reached" });
+    return;
+  }
   if (id !== requestId) return; // a newer check superseded this one
   if (!resp.ok) {
-    setStatus(`error ${resp.status}`);
+    const detail = await resp.json().catch(() => ({}));
+    showFailure(resp.status, detail.detail || {});
     return;
   }
   const result = await resp.json();
   renderStages(result);
   applyMarkers(result);
   setStatus(result.ok ? "no problems" : `${result.diagnostics.length} problem(s)`);
+}
+
+// Explains a failed check in the Pipeline View, so the learner is never left with an empty pane.
+function showFailure(status, detail) {
+  const reasons = {
+    toolchain_unavailable: "The compiler for this language is not available on the server.",
+    source_too_large: "This file is too large to check in one go.",
+    unsupported_language: "Peak does not support this language yet.",
+  };
+  const reason = reasons[detail.error] || "The check could not be completed.";
+  const extra = detail.message ? ` (${detail.message})` : "";
+  setStatus(`error ${status}`);
+  const container = document.getElementById("pipeline");
+  container.replaceChildren(
+    el(
+      "div",
+      { class: "stage", role: "alert" },
+      el("h3", {}, el("span", {}, "Check failed"), el("span", { class: "badge error" }, `HTTP ${status}`)),
+      el("p", { class: "narration" }, `${reason}${extra}`),
+      el("p", { class: "narration" }, "Your code is unchanged. The Pipeline View will update after your next pause in typing.")
+    )
+  );
 }
 
 function schedule() {

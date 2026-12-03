@@ -60,9 +60,15 @@ def run(source: str) -> PipelineResult:
             "ok",
             {"kind": "emitted_javascript", "text": emitted},
             note="TypeScript compiles to JavaScript, so the emitted JavaScript stands in for bytecode.",
+            narration=EMITTED_JS_NARRATION,
         )
     else:
-        bytecode_stage = _stage("intermediate_form", "unavailable", note="The compiler emitted no JavaScript.")
+        bytecode_stage = _stage(
+            "intermediate_form",
+            "unavailable",
+            note="The compiler emitted no JavaScript.",
+            narration=EMITTED_JS_NARRATION,
+        )
 
     stages = [tokens_stage, tree_stage, diagnostics_stage, semantic_stage, bytecode_stage]
     return PipelineResult(language=LANGUAGE, stages=stages, diagnostics=diagnostics)
@@ -91,12 +97,18 @@ def _invoke(source: str) -> dict[str, Any]:
         raise ToolchainError(f"TypeScript toolchain returned no result: {proc.stderr.strip()[:300]}") from e
 
 
-def _stage(stage_id: str, status: str, data: Any = None, note: str | None = None) -> Stage:
+# TypeScript has no bytecode: its intermediate form is the emitted JavaScript.
+EMITTED_JS_NARRATION = "The compiler strips the types and emits plain JavaScript. That JavaScript is what actually runs."
+
+
+def _stage(
+    stage_id: str, status: str, data: Any = None, note: str | None = None, narration: str | None = None
+) -> Stage:
     return Stage(
         id=stage_id,
         label=STAGE_LABEL[stage_id],
         status=status,  # type: ignore[arg-type]
-        narration=STAGE_NARRATION[stage_id],
+        narration=narration or STAGE_NARRATION[stage_id],
         data=data,
         note=note,
     )

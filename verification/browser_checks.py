@@ -129,7 +129,28 @@ with sync_playwright() as p:
     shown = fail_page.locator("#status").text_content()
     record("B9", shown == "error 503" and fail_page.locator("#pipeline").is_visible(),
            f"status on a 503 response = {shown!r}; page still usable={fail_page.locator('#editor').is_visible()}")
+    # B13 — (added after the D1 fix) the failure is explained in the Pipeline View, not just the header.
+    pipeline_text = fail_page.locator("#pipeline").text_content()
+    record("B13", "Check failed" in pipeline_text and "not available on the server" in pipeline_text,
+           f"pipeline pane on failure says: {pipeline_text[:110]!r}")
     fail_page.close()
+
+    # B14 — (added after the D3 fix) TypeScript's intermediate-form narration does not say bytecode.
+    set_editor(page, "const x: number = 1;\n")
+    wait_status(page, "no problems")
+    ir_narration = page.locator(".stage", has_text="Intermediate form").locator("p.narration").first.text_content()
+    record("B14", "bytecode" not in ir_narration.lower() and "JavaScript" in ir_narration,
+           f"TypeScript intermediate form narration: {ir_narration!r}")
+
+    # B15 — (added after the D1 fix) a network failure is explained too.
+    net_page = browser.new_page(viewport={"width": 1280, "height": 800})
+    net_page.route("**/api/check", lambda route: route.abort())
+    net_page.goto(BASE)
+    net_page.wait_for_selector(".monaco-editor", timeout=30000)
+    net_page.wait_for_function("() => document.getElementById('pipeline').textContent.includes('Check failed')", timeout=15000)
+    record("B15", "could not be reached" in net_page.locator("#pipeline").text_content(),
+           f"status={net_page.locator('#status').text_content()!r}")
+    net_page.close()
 
     browser.close()
 

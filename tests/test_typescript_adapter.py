@@ -94,3 +94,11 @@ def test_missing_node_raises_toolchain_error(monkeypatch):
     monkeypatch.setattr(typescript.shutil, "which", lambda name: None)
     with pytest.raises(ToolchainError, match="Node.js is not installed"):
         typescript.run("const x = 1;")
+
+
+@needs_toolchain
+def test_intermediate_form_narration_is_not_bytecode_for_typescript():
+    result = typescript.run("const x = 1;\n")
+    narration = stage(result, "intermediate_form").narration
+    assert "bytecode" not in narration.lower()
+    assert "JavaScript" in narration
