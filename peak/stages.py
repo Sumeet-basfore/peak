@@ -23,6 +23,10 @@ class Diagnostic:
     stage: str  # which compiler step rejected the code, e.g. "syntax" or "compile"
     narration: str = ""
 
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Diagnostic":
+        return cls(d["message"], d["line"], d["column"], d["stage"], d.get("narration", ""))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "message": self.message,
@@ -42,6 +46,10 @@ class Stage:
     data: Any = None
     note: str | None = None  # why a stage is unavailable
 
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Stage":
+        return cls(d["id"], d["label"], d["status"], d["narration"], d.get("data"), d.get("note"))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -58,6 +66,14 @@ class PipelineResult:
     language: str
     stages: list[Stage]
     diagnostics: list[Diagnostic] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "PipelineResult":
+        return cls(
+            language=d["language"],
+            stages=[Stage.from_dict(s) for s in d["stages"]],
+            diagnostics=[Diagnostic.from_dict(x) for x in d["diagnostics"]],
+        )
 
     @property
     def ok(self) -> bool:

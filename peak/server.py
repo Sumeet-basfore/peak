@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from peak.adapters import ADAPTERS
-from peak.adapters.typescript import ToolchainError
+from peak.sandbox import ToolchainError
 
 MAX_SOURCE_BYTES = 100_000  # single-file v1: a snippet, not a project
 

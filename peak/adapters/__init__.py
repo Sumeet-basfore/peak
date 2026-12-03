@@ -8,6 +8,6 @@ from peak.stages import PipelineResult
 Adapter = Callable[[str], PipelineResult]
 
 ADAPTERS: dict[str, Adapter] = {
-    python.LANGUAGE: python.run,
+    python.LANGUAGE: python.run_isolated,
     typescript.LANGUAGE: typescript.run,
 }

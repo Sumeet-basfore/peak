@@ -15,14 +15,37 @@ import tokenize
 import types
 from typing import Any
 
+import json
+import sys
+from pathlib import Path
+
 from peak.narration import STAGE_LABEL, STAGE_NARRATION, diagnostic_narration
+from peak.sandbox import GIB, MIB, Limits, ToolchainError, run_sandboxed
 from peak.stages import Diagnostic, PipelineResult, Stage
 
 LANGUAGE = "python"
+WORKER = Path(__file__).resolve().parents[1] / "workers" / "python_check.py"
+PYTHON_LIMITS = Limits(wall_seconds=10, cpu_seconds=10, address_space_bytes=4 * GIB, resident_bytes=256 * MIB)
 
 # AST nodes that only describe context or operators. They carry no source location
 # and would clutter the tree, so the Pipeline View leaves them out.
 _SKIPPED_NODES = (ast.expr_context, ast.operator, ast.boolop, ast.unaryop, ast.cmpop)
+
+
+def run_isolated(source: str) -> PipelineResult:
+    """Full Check entry point: the same analysis as run(), in a sandboxed child process (PRD R4)."""
+    result = run_sandboxed([sys.executable, "-I", str(WORKER)], json.dumps({"source": source}), PYTHON_LIMITS)
+    if result.timed_out:
+        raise ToolchainError("The Python check timed out.")
+    if result.killed_for_memory:
+        raise ToolchainError("The Python check used more memory than allowed.")
+    try:
+        data = json.loads(result.stdout)
+    except json.JSONDecodeError as e:
+        raise ToolchainError(f"The Python check returned no result: {result.stderr.strip()[:300]}") from e
+    if "error" in data:
+        raise ToolchainError(f"The Python check failed: {data['error']}")
+    return PipelineResult.from_dict(data)
 
 
 def run(source: str, filename: str = "snippet.py") -> PipelineResult:

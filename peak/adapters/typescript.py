@@ -9,22 +9,21 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Any
 
 from peak.narration import STAGE_LABEL, STAGE_NARRATION, diagnostic_narration
+from peak.sandbox import MIB, Limits, ToolchainError, run_sandboxed
 from peak.stages import Diagnostic, PipelineResult, Stage
 
 LANGUAGE = "typescript"
 
 TOOLCHAIN_DIR = Path(__file__).resolve().parent / "ts_toolchain"
 CHECK_SCRIPT = TOOLCHAIN_DIR / "check.mjs"
-TIMEOUT_SECONDS = 20
-
-
-class ToolchainError(RuntimeError):
-    """The toolchain could not run: not installed, crashed, or timed out."""
+# V8 needs about 2 GB of address space to start, so the address-space limit is generous; the resident cap is real.
+# TypeScript has no bytecode: its intermediate form is the emitted JavaScript.
+EMITTED_JS_NARRATION = "The compiler strips the types and emits plain JavaScript. That JavaScript is what actually runs."
+TS_LIMITS = Limits(wall_seconds=20, cpu_seconds=15, address_space_bytes=4 * 1024 * MIB, resident_bytes=768 * MIB)
 
 
 def run(source: str) -> PipelineResult:
@@ -80,25 +79,15 @@ def _invoke(source: str) -> dict[str, Any]:
         raise ToolchainError("Node.js is not installed, so the TypeScript toolchain cannot run.")
     if not (TOOLCHAIN_DIR / "node_modules" / "typescript").is_dir():
         raise ToolchainError("The TypeScript toolchain is not installed. Run `npm install` in peak/adapters/ts_toolchain.")
+    result = run_sandboxed([node, str(CHECK_SCRIPT)], json.dumps({"source": source}), TS_LIMITS)
+    if result.timed_out:
+        raise ToolchainError(f"TypeScript check timed out after {TS_LIMITS.wall_seconds:g} seconds.")
+    if result.killed_for_memory:
+        raise ToolchainError("The TypeScript check used more memory than allowed.")
     try:
-        proc = subprocess.run(
-            [node, str(CHECK_SCRIPT)],
-            input=json.dumps({"source": source}),
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-            cwd=TOOLCHAIN_DIR,
-        )
-    except subprocess.TimeoutExpired as e:
-        raise ToolchainError(f"TypeScript check timed out after {TIMEOUT_SECONDS} seconds.") from e
-    try:
-        return json.loads(proc.stdout)
+        return json.loads(result.stdout)
     except json.JSONDecodeError as e:
-        raise ToolchainError(f"TypeScript toolchain returned no result: {proc.stderr.strip()[:300]}") from e
-
-
-# TypeScript has no bytecode: its intermediate form is the emitted JavaScript.
-EMITTED_JS_NARRATION = "The compiler strips the types and emits plain JavaScript. That JavaScript is what actually runs."
+        raise ToolchainError(f"TypeScript toolchain returned no result: {result.stderr.strip()[:300]}") from e
 
 
 def _stage(
