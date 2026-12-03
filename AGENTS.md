@@ -26,9 +26,9 @@ Peak is a web code editor that explains what the compiler does, visually, next t
 - **No secrets in the repo.** Don't commit `.env` files, keys, or tokens.
 - **Explanations come from compiler data.** Narration describes structure, never invents it.
 - **Label AI-written text** as AI-generated wherever it appears in the UI or docs.
-- **Run the project's checks** after changing code, and report plainly if they fail. (No test runner exists yet; add one with the first code change and record it here.)
+- **Run the checks** after changing code: `uv run pytest`. Report plainly if they fail.
 - **v1 is single-file.** Don't add multi-file or project-level features unless the PRD scope changes.
 
 ## Stack
 
-Not chosen yet. Decisions pending: sandbox technology, license, and build tooling. Record each choice in `docs/adr/` before it's relied on.
+Milestone 1 slice: Python 3.11+, FastAPI, uv, pytest, and a no-build browser front end with Monaco from a CDN (ADR-0004). Still open: sandbox technology, license (PRD §10). Record each choice in `docs/adr/` before it's relied on.

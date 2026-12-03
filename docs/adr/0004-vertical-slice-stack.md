@@ -1,0 +1,3 @@
+# Vertical slice: Python with FastAPI and a no-build browser front end
+
+The first slice, PRD milestone 1, uses Python 3.11+ with FastAPI, a Python standard-library adapter, and a plain HTML/JS page that loads Monaco from a CDN with no build step. We chose this because Python's own tokenizer, parser, and compiler are a real toolchain that runs without executing user code, so the slice can prove the Stage schema without the sandbox. Instant Check (tree-sitter WASM) and the sandbox for toolchains that do run code (cargo, go, tsc, clang) are deferred and must land before those adapters ship or the service is hosted publicly.
