@@ -22,10 +22,10 @@ STAGE_LABEL: dict[str, str] = {
 
 
 def diagnostic_narration(stage: str, line: int | None, message: str) -> str:
+    """Says which step rejected the code and where. The message itself is shown separately, so it is not repeated."""
     where = f"line {line}" if line is not None else "an unknown location"
-    message = message.rstrip(".")  # compilers disagree on trailing periods
     if stage == "syntax":
-        return f"The parser could not read this at {where}: {message}."
+        return f"The parser could not read this at {where}."
     if stage == "semantic":
-        return f"The type checker rejected this at {where}: {message}."
-    return f"The compiler rejected this at {where} after parsing: {message}."
+        return f"The type checker rejected this at {where}."
+    return f"The compiler rejected this at {where}, after parsing."

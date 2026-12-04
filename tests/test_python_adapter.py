@@ -86,9 +86,11 @@ def test_empty_source_is_valid():
     assert result.ok
 
 
-def test_narration_does_not_double_the_period():
+def test_narration_does_not_repeat_the_message():
     result = python.run("return 1\n")
-    assert not result.diagnostics[0].narration.endswith("..")
+    diag = result.diagnostics[0]
+    assert diag.message not in diag.narration
+    assert diag.narration.endswith(".")
 
 
 def test_bytecode_arguments_do_not_contain_memory_addresses():
