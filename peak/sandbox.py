@@ -43,6 +43,7 @@ class Limits:
     cpu_seconds: int = 15
     address_space_bytes: int = 4 * GIB
     resident_bytes: int = 512 * MIB
+    open_files: int = 64
 
 
 @dataclass
@@ -87,17 +88,19 @@ def _kill_group(proc: subprocess.Popen) -> None:
         pass
 
 
-def run_sandboxed(argv: list[str], stdin_text: str, limits: Limits = Limits()) -> SandboxResult:
+def run_sandboxed(
+    argv: list[str], stdin_text: str, limits: Limits = Limits(), env: dict[str, str] | None = None
+) -> SandboxResult:
     network = network_isolation_available()
     command = (["unshare", "-rn", "--"] if network else []) + argv
-    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    process_env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", **(env or {})}
     workdir = tempfile.mkdtemp(prefix="peak-sandbox-")
 
     def apply_rlimits() -> None:
         resource.setrlimit(resource.RLIMIT_CPU, (limits.cpu_seconds, limits.cpu_seconds + 1))
         resource.setrlimit(resource.RLIMIT_AS, (limits.address_space_bytes, limits.address_space_bytes))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (limits.open_files, limits.open_files))
 
     try:
         proc = subprocess.Popen(
@@ -107,7 +110,7 @@ def run_sandboxed(argv: list[str], stdin_text: str, limits: Limits = Limits()) -
             stderr=subprocess.PIPE,
             text=True,
             cwd=workdir,
-            env=env,
+            env=process_env,
             start_new_session=True,
             preexec_fn=apply_rlimits,
         )
@@ -175,15 +178,21 @@ def run_toolchain(
     mounts: list[Mount],
     stdin_text: str,
     limits: Limits = Limits(),
+    env: dict[str, str] | None = None,
 ) -> SandboxResult:
     """Run a toolchain with the configured backend. The adapters call only this."""
     if backend() == "docker":
-        return run_in_container(image, container_argv, mounts, stdin_text, limits)
-    return run_sandboxed(local_argv, stdin_text, limits)
+        return run_in_container(image, container_argv, mounts, stdin_text, limits, env)
+    return run_sandboxed(local_argv, stdin_text, limits, env)
 
 
 def run_in_container(
-    image: str, argv: list[str], mounts: list[Mount], stdin_text: str, limits: Limits = Limits()
+    image: str,
+    argv: list[str],
+    mounts: list[Mount],
+    stdin_text: str,
+    limits: Limits = Limits(),
+    env: dict[str, str] | None = None,
 ) -> SandboxResult:
     """One container per check: no network, read-only root, non-root user, cgroup memory cap, no capabilities."""
     if shutil.which("docker") is None:
@@ -205,6 +214,8 @@ def run_in_container(
         "--workdir", "/tmp",
         "--env", "PATH=/usr/local/bin:/usr/bin:/bin",
     ]
+    for key, value in (env or {}).items():
+        cmd += ["--env", f"{key}={value}"]
     for m in mounts:
         cmd += ["-v", f"{m.host}:{m.container}:ro"]
     cmd += [image] + argv
