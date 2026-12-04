@@ -8,6 +8,7 @@ print(greet("peak"))
 `;
 const PAUSE_MS = 800;
 const MONACO_LANGUAGE = { python: "python", typescript: "typescript" };
+const FILE_NAME = { python: "snippet.py", typescript: "snippet.ts" };
 
 let editor = null;
 let monacoRef = null;
@@ -228,6 +229,18 @@ function showFailure(status, detail) {
   );
 }
 
+// R12: the file lives only in the browser; download it to keep it.
+function downloadSource() {
+  const language = document.getElementById("language").value;
+  const blob = new Blob([editor.getValue()], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: FILE_NAME[language] || "snippet.txt" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function schedule() {
   clearTimeout(pauseTimer);
   setStatus("typing…");
@@ -258,5 +271,6 @@ require(["vs/editor/editor.main"], async () => {
   });
   editor.onDidChangeModelContent(schedule);
   await loadLanguages();
+  document.getElementById("download").addEventListener("click", downloadSource);
   runCheck();
 });
