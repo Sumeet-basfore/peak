@@ -11,14 +11,14 @@ Availability: Python 3.14 + uv; Node v26 + the pinned `typescript` package; Goog
 
 | id | check | expected |
 | --- | --- | --- |
-| H1 | GET /api/languages | 200, `{"languages": ["python", "typescript"]}` |
+| H1 | GET /api/languages | 200, `{"languages": ["go", "python", "typescript"]}` (Go added in milestone 2) |
 | H2 | POST python `x = 1\n` | 200, ok true, stages in order tokens, syntax_tree, diagnostics, semantic_info, intermediate_form |
 | H3 | POST python `def f(:\n` | 200, ok false, one diagnostic stage `syntax`, line 1 |
 | H4 | POST python `return 1\n` | 200, ok false, diagnostic stage `compile` |
 | H5 | POST ts `const x: number = 1;\n` | 200, ok true, semantic_info includes x: number |
 | H6 | POST ts `const x: number = "hi";\n` | 200, ok false, diagnostic stage `semantic`, message "not assignable" |
 | H7 | POST ts `function f( {\n` | 200, only `syntax` diagnostics (no semantic) |
-| H8 | POST language `cobol` | 400, detail.supported lists python and typescript |
+| H8 | POST language `cobol` | 400, detail.supported lists go, python and typescript |
 | H9 | POST source of 100001 bytes | 413 |
 | H10 | POST empty source, both languages | 200, ok true |
 | H11 | POST malformed JSON | 422, body without traceback |
@@ -52,3 +52,21 @@ Availability: Python 3.14 + uv; Node v26 + the pinned `typescript` package; Goog
 - Slow-network behaviour (no throttling driver run).
 - Full Check on save vs pause timing beyond the 800ms debounce.
 - Cross-browser (Chrome only).
+
+## Go slice (ADR-0008), written before the run
+
+Script: `verification/go_checks.py <base-url>`. Same surfaces as above.
+
+| id | check | expected |
+| --- | --- | --- |
+| G1 | GET /api/languages | includes "go" |
+| G2 | POST go valid program with `package main`, `import "fmt"`, `fmt.Println` | 200, ok true, stages in order, intermediate_form `unavailable` with the Go narration |
+| G3 | POST go `var s string = 1` inside main | ok false, one diagnostic stage `semantic`, line 3, message contains "cannot use" |
+| G4 | POST go `func main( {` | ok false, only `syntax` diagnostics, semantic_info `unavailable` |
+| G5 | Execution safety: go `init` and `main` both call `os.WriteFile("/tmp/peak-verify-go-pwned")` | 200, ok true, marker file NOT created |
+| G6 | POST go snippet with no package clause, error on line 2 | diagnostic line 2 (learner line numbers kept) |
+| G7 | Determinism: same Go request twice | identical bodies |
+| G8 | Latency of a Go check | recorded, not pass/fail |
+| G9 | Browser: choose go in the language select, then type a `var s string = 1` error and pause | Monaco model language `go`; status "1 problem(s)"; Diagnostics card lists "cannot use" |
+| G10 | Browser: download button | a file named `snippet.go` with the editor text is downloaded |
+| G11 | Browser: a valid Go program | status "no problems"; intermediate_form card says the form is not shown for Go |

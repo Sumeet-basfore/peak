@@ -98,3 +98,32 @@ H17 shows 3.6 to 4.4 seconds per TypeScript check, up from about 1 second). No c
 Container tests in `tests/test_container_sandbox.py` cover no network, a read-only root, uid 65534, the
 cgroup memory cap, the timeout kill, and the non-execution of the source.
 Not yet done: image digests pinned, gVisor, and a warm container pool to cut the 3 to 4 second overhead.
+
+## Go slice (ADR-0008), after the D2, D4 and D6 fixes and the R12 download
+
+Checks: `CHECKS.md` "Go slice" (G1–G11), run by `go_checks.py`. Also the existing suites, with H1 and H8 updated
+to list Go (the language list changed, not the behaviour).
+
+Evidence:
+- `evidence-go-process.txt`: 10 PASS, 0 FAIL, 1 INFO (G8 latency about 0.8 to 1.8 s) on the process backend.
+- `evidence-go-docker.txt`: the Go HTTP checks (G1–G8) pass under `PEAK_SANDBOX=docker`. The browser part of that run
+  did not mount Monaco (D7, below), so G9–G11 were not observed there.
+- `evidence-http-go.txt`: 15 PASS, 2 INFO on the process backend (the H1 and H8 expectations are updated to list Go).
+- `evidence-browser-go.txt`: 13 PASS, 1 FAIL (B10, D5).
+- Screenshots `G9-go-type-error.png` and `G11-go-valid.png`.
+
+Defect found and fixed during this run: **the language select defaulted to Go** (the first option alphabetically),
+so the Python sample was checked as Go on page load (B2 and B3 failed). Fixed by starting on Python
+(commit "fix(web): start on Python ..."). Found by the browser suite, not by a unit test.
+
+Harness changes (transparency; no product code): G9, G11 and B6 waited for a status that a previous check had
+already set, so they could read an earlier result. Each now waits for its own result text. G11 also had a case
+error ("not shown" vs "Not shown"). H1 and H8 expected the old two-language list.
+
+Open after this run:
+- D5 (320px overflow, 353px): still failing in B10, unchanged.
+- D7 (Monaco load timeout): recurred. Three of about ten browser runs of the Go checks timed out at
+  `wait_for_selector(".monaco-editor")` after 30 s. Not reproduced in 20+ isolated page loads (1.0–4.4 s) or in three
+  instrumented runs. The failed run printed no request details, so the cause is still unknown. Treated as an open
+  risk for the Hosted Service; the failure is visible in the scripts, not hidden by retries.
+- Not verified for Go: Rust and C (not started), Go in the browser under the Docker backend (see above).

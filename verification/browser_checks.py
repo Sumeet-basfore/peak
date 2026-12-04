@@ -91,6 +91,8 @@ with sync_playwright() as p:
     page.select_option("#language", "typescript")
     lang_id = page.evaluate("() => monaco.editor.getEditors()[0].getModel().getLanguageId()")
     set_editor(page, 'const x: number = "hi";\n')
+    # Harness fix (after the third run): wait for this source's own result; an earlier TypeScript result also says "problem".
+    page.wait_for_function("() => document.querySelector('.diag') !== null && document.querySelector('.diag').textContent.includes('not assignable')", timeout=20000)
     wait_status(page, "problem")
     record("B5", lang_id == "typescript", f"Monaco language={lang_id}")
     page.screenshot(path=str(SHOTS / "B6-typescript-type-error.png"), full_page=True)

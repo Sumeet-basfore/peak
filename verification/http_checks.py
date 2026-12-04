@@ -39,7 +39,7 @@ ORDER = ["tokens", "syntax_tree", "diagnostics", "semantic_info", "intermediate_
 
 # H1
 r = httpx.get(f"{BASE}/api/languages", timeout=30)
-record("H1", r.status_code == 200 and r.json() == {"languages": ["python", "typescript"]}, f"{r.status_code} {r.text}")
+record("H1", r.status_code == 200 and r.json() == {"languages": ["go", "python", "typescript"]}, f"{r.status_code} {r.text}")
 
 # H2
 r = post("python", "x = 1\n")
@@ -82,7 +82,7 @@ record("H7", r.status_code == 200 and stages_seen == {"syntax"}, f"{r.status_cod
 
 # H8
 r = post("cobol", "")
-record("H8", r.status_code == 400 and r.json()["detail"]["supported"] == ["python", "typescript"], f"{r.status_code} {r.text}")
+record("H8", r.status_code == 400 and r.json()["detail"]["supported"] == ["go", "python", "typescript"], f"{r.status_code} {r.text}")
 
 # H9
 r = post("python", "a" * 100001)

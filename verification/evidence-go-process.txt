@@ -1,0 +1,13 @@
+G1   PASS languages=['go', 'python', 'typescript']
+G2   PASS status=200 ok=True order=['tokens', 'syntax_tree', 'diagnostics', 'semantic_info', 'intermediate_form'] ir=unavailable: 'The compiler lowers the checked code to a lower-level form. This slice does not '
+G3   PASS status=200 diagnostics=[('semantic', 3, 'cannot use 1 (untyped int constant) as string value in variable declaration')]
+G4   PASS diagnostic stages=['syntax'] semantic_info=unavailable
+G5   PASS status=200 ok=True marker_created=False
+G6   PASS diagnostic lines=[2]
+G7   PASS identical bodies for the same request
+G8   INFO Go check seconds: first=0.53 second=0.45
+G9   PASS model language=go status='1 problem(s)'
+G10  PASS filename='snippet.go' content_matches=True
+G11  PASS status='no problems'
+
+Summary: 10 PASS, 0 FAIL [], 1 INFO
