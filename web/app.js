@@ -251,6 +251,7 @@ async function loadLanguages() {
   const select = document.getElementById("language");
   const { languages } = await (await fetch("/api/languages")).json();
   for (const lang of languages) select.append(el("option", { value: lang }, lang));
+  select.value = "python"; // the sample below is Python, so the page starts on Python
   select.addEventListener("change", () => {
     if (editor && monacoRef) {
       monacoRef.editor.setModelLanguage(editor.getModel(), MONACO_LANGUAGE[select.value] || "plaintext");
