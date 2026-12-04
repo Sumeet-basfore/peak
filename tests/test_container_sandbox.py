@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from peak.adapters import python, typescript
+from peak.adapters import go_toolchain, python, typescript
 from peak.sandbox import MIB, Limits, Mount, run_in_container
 
 PY_IMAGE = "python:3.14-slim"
@@ -97,3 +97,11 @@ def test_container_typescript_gives_checker_results(monkeypatch):
     monkeypatch.setenv("PEAK_SANDBOX", "docker")
     result = typescript.run('const x: number = "hi";\n')
     assert any("not assignable" in d.message for d in result.diagnostics)
+
+
+@pytest.mark.skipif(not _docker_ready("golang:1.25-alpine") or not go_toolchain.BINARY.is_file(),
+                    reason="golang:1.25-alpine or the built Go helper is not available")
+def test_container_go_gives_go_types_results(monkeypatch):
+    monkeypatch.setenv("PEAK_SANDBOX", "docker")
+    result = go_toolchain.run('package main\nfunc main() {\n\tvar s string = 1\n\t_ = s\n}\n')
+    assert any(d.stage == "semantic" for d in result.diagnostics)

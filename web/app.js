@@ -7,8 +7,8 @@ const DEFAULT_SOURCE = `def greet(name):
 print(greet("peak"))
 `;
 const PAUSE_MS = 800;
-const MONACO_LANGUAGE = { python: "python", typescript: "typescript" };
-const FILE_NAME = { python: "snippet.py", typescript: "snippet.ts" };
+const MONACO_LANGUAGE = { python: "python", typescript: "typescript", go: "go" };
+const FILE_NAME = { python: "snippet.py", typescript: "snippet.ts", go: "snippet.go" };
 
 let editor = null;
 let monacoRef = null;
