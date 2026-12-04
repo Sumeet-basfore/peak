@@ -31,4 +31,4 @@ Peak is a web code editor that explains what the compiler does, visually, next t
 
 ## Stack
 
-Python 3.11+, FastAPI, uv, pytest, and a no-build browser front end with Monaco from a CDN (ADR-0004). TypeScript adapter: Node.js with the pinned `typescript` package in `peak/adapters/ts_toolchain` (ADR-0005). Still open: sandbox technology, license (PRD §10). Record each choice in `docs/adr/` before it's relied on.
+Python 3.11+, FastAPI, uv, pytest, and a no-build browser front end with Monaco from a CDN (ADR-0004). TypeScript adapter: Node.js with the pinned `typescript` package in `peak/adapters/ts_toolchain` (ADR-0005). Go adapter: a `go/parser` and `go/types` helper built once (ADR-0008). Still open: license (PRD §10). Sandbox choices are in ADR-0006 and ADR-0007. Record each choice in `docs/adr/` before it's relied on.
