@@ -16,6 +16,7 @@ import types
 from typing import Any
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -194,9 +195,9 @@ def _code_info(code: types.CodeType) -> dict[str, Any]:
     instructions = []
     for ins in dis.get_instructions(code):
         line = ins.positions.lineno if ins.positions is not None else None
-        instructions.append(
-            {"offset": ins.offset, "opname": ins.opname, "argrepr": ins.argrepr, "line": line}
-        )
+        # A code object's repr includes its memory address, which changes between runs. Drop the address.
+        argrepr = re.sub(r" at 0x[0-9a-fA-F]+", "", ins.argrepr)
+        instructions.append({"offset": ins.offset, "opname": ins.opname, "argrepr": argrepr, "line": line})
     functions = [_code_info(c) for c in code.co_consts if isinstance(c, types.CodeType)]
     return {"name": code.co_name, "instructions": instructions, "functions": functions}
 

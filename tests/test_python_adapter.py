@@ -89,3 +89,10 @@ def test_empty_source_is_valid():
 def test_narration_does_not_double_the_period():
     result = python.run("return 1\n")
     assert not result.diagnostics[0].narration.endswith("..")
+
+
+def test_bytecode_arguments_do_not_contain_memory_addresses():
+    code = stage(python.run("def f():\n    pass\n"), "intermediate_form").data
+    argreprs = [i["argrepr"] for i in code["instructions"]]
+    assert any("code object" in a for a in argreprs)
+    assert not any(" at 0x" in a for a in argreprs)
